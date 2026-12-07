@@ -3461,7 +3461,7 @@ mod-eficiencia-actual input[type=number] {width:6ch;font:inherit;color:inherit;b
       <div class="filters-grid">
         <div class="filter-group">
           <label for="filtroFecha">Semana</label>
-          <input type="number" id="filtroFecha" min="25" max="32" placeholder="25-32" />
+          <input type="text" id="filtroFecha" placeholder="Ej. 49-3" />
         </div>
         <div class="filter-group filter-group-lineas">
           <label>Línea</label>
@@ -5725,24 +5725,23 @@ function rellenarDatalist(id, valores) {
 }
 
 function aplicarFiltros() {
-  const fecha      = document.getElementById('filtroFecha').value;
-  const estiloTxt  = (document.getElementById('filtroEstilo').value || '').trim().toLowerCase();
-  const ordenTxt   = (document.getElementById('filtroOrden').value  || '').trim().toLowerCase();
+  const semanaTxt = (document.getElementById('filtroFecha')?.value || '').trim();
+  const estiloTxt  = (document.getElementById('filtroEstilo')?.value || '').trim().toLowerCase();
+  const ordenTxt   = (document.getElementById('filtroOrden')?.value  || '').trim().toLowerCase();
   const src = getEstadoActivo();
-
   src.datosFiltrados = src.datosFinales.filter(r => {
-    if (fecha && fechaAInput(r.fecha) !== fecha) return false;
-    // Si hay selección manual de líneas, filtrar por ella
+    if (semanaTxt) {
+      const sem = mod8SemanaDesdeIso(r.fecha);
+      if (!mod8SemanaVisible(sem, semanaTxt)) return false;
+    }
     if (lineasSeleccionadas.size > 0 && !lineasSeleccionadas.has(r.linea)) return false;
-    if (estiloTxt && !r.estilo.toLowerCase().includes(estiloTxt)) return false;
-    if (ordenTxt  && !r.orden.toLowerCase().includes(ordenTxt))   return false;
+    if (estiloTxt && !String(r.estilo).toLowerCase().includes(estiloTxt)) return false;
+    if (ordenTxt && !String(r.orden).toLowerCase().includes(ordenTxt)) return false;
     return true;
   });
-
   const { filas, fechas } = generarResumen(src.datosFiltrados);
-  src.resumenFilas   = filas;
+  src.resumenFilas = filas;
   src.fechasColumnas = fechas;
-
   renderizarTabla();
   renderizarTarjetas();
 }
@@ -7454,7 +7453,7 @@ if (btnLimpiarArchivosEl) btnLimpiarArchivosEl.addEventListener('click', () => {
 /* ────────────────────────────────────────────────────────────
    FILTROS — EVENTOS
    ──────────────────────────────────────────────────────────── */
-document.getElementById('filtroFecha').addEventListener('change', aplicarFiltros);
+document.getElementById('filtroFecha').addEventListener('input', aplicarFiltros);
 document.getElementById('filtroEstilo').addEventListener('input', aplicarFiltros);
 document.getElementById('filtroOrden').addEventListener('input',  aplicarFiltros);
 
@@ -9486,36 +9485,15 @@ document.getElementById('tablaHead')?.addEventListener('input', function(e) {
   if (f) {
     f.type = 'text';
     f.value = '';
-    f.placeholder = '25-32';
-    f.title = 'Escriba una semana específica, por ejemplo 25. Vacío muestra 25-32.';
+    f.placeholder = 'Ej. 49-3';
+    f.title = 'Ingrese una semana o un rango, por ejemplo 49-3. Vacío muestra todas las semanas cargadas.';
     f.classList.add('filter-input-search');
   }
   const msg = document.getElementById('uploadMessageText');
   if (msg) msg.textContent = 'Cargue el MASTER PLAN manual. Se tomarán solo Group = Atraque y próximas 8 semanas. Rutas, SAMs, eficiencias y HC actual siguen desde Supabase.';
 })();
 
-// Filtro por semana override.
-aplicarFiltros = function() {
-  const semanaTxt = (document.getElementById('filtroFecha')?.value || '').trim();
-  const estiloTxt  = (document.getElementById('filtroEstilo')?.value || '').trim().toLowerCase();
-  const ordenTxt   = (document.getElementById('filtroOrden')?.value  || '').trim().toLowerCase();
-  const src = getEstadoActivo();
-  src.datosFiltrados = src.datosFinales.filter(r => {
-    if (semanaTxt) {
-      const sem = mod8SemanaDesdeIso(r.fecha);
-      if (!mod8SemanaVisible(sem, semanaTxt)) return false;
-    }
-    if (lineasSeleccionadas.size > 0 && !lineasSeleccionadas.has(r.linea)) return false;
-    if (estiloTxt && !String(r.estilo).toLowerCase().includes(estiloTxt)) return false;
-    if (ordenTxt && !String(r.orden).toLowerCase().includes(ordenTxt)) return false;
-    return true;
-  });
-  const { filas, fechas } = generarResumen(src.datosFiltrados);
-  src.resumenFilas = filas;
-  src.fechasColumnas = fechas;
-  renderizarTabla();
-  renderizarTarjetas();
-};
+
 
 // Cargar costos globales al iniciar.
 if (document.readyState === 'loading') {
