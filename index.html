@@ -8552,7 +8552,7 @@ const MOD8_SEMANA_FIN = MOD8_SEMANAS[MOD8_SEMANAS.length - 1];
 function mod8OrdenSemana(iso) {
   const sem = mod8SemanaDesdeIso(iso);
   const idx = MOD8_SEMANAS.indexOf(sem);
-  return idx >= 0 ? idx : 999;
+  return idx >= 0 ? idx : (sem >= 47 && sem <= 50 ? sem - 51 : 999);
 }
 function mod8OrdenarFechas(a, b) {
   const oa = mod8OrdenSemana(a), ob = mod8OrdenSemana(b);
@@ -8754,7 +8754,8 @@ procesarPrograma = function(workbook) {
     const d = mod8ParseFecha(iFecha >= 0 ? fila[iFecha] : null);
     const semana = semanaDirecta || (d ? mod8ExcelWeekNum(d) : null);
     if (!semana) { sinFecha++; continue; }
-    if (!MOD8_SEMANAS.includes(semana)) { fueraSemana++; continue; }
+    const historicoAtraque = d && d.getFullYear() === 2026 && semana >= 47 && semana <= 50;
+    if (!historicoAtraque && !MOD8_SEMANAS.includes(semana)) { fueraSemana++; continue; }
 
     const lineaRaw = String(iLinea >= 0 && fila[iLinea] != null ? fila[iLinea] : '').trim();
     const lineaFallback = String(iDescripcion >= 0 && fila[iDescripcion] != null ? fila[iDescripcion] : '').trim();
