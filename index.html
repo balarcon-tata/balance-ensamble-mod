@@ -3626,7 +3626,7 @@ mod-eficiencia-actual input[type=number] {width:6ch;font:inherit;color:inherit;b
           <h2 class="section-title">Programa manual 8 semanas</h2>
           <p class="section-sub">Hover sobre celda de semana para ver detalle · Edite unidades haciendo clic en el valor</p>
         </div>
-        <div class="table-count"><span id="conteoTabla">0</span> órdenes</div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><button id="btnExcelProgramaMOD" type="button" class="btn-export" disabled>Exportar a Excel</button><div class="table-count"><span id="conteoTabla">0</span> órdenes</div></div>
       </div>
       <div class="table-scroll" id="tablaScrollContainer">
         <table id="tablaprincipal">
@@ -9115,6 +9115,7 @@ renderizarTabla = function() {
   const src    = getEstadoActivo();
   const filas  = src.resumenFilas || [];
   const fechas = (src.fechasColumnas && src.fechasColumnas.length) ? src.fechasColumnas : MOD8_SEMANAS.map(mod8IsoSemana);
+  document.getElementById('btnExcelProgramaMOD').disabled = !filas.length;
   if (conteo) conteo.textContent = filas.length;
   if (!filas.length) {
     thead.innerHTML = '';
@@ -9151,6 +9152,43 @@ renderizarTabla = function() {
   }).join('');
   renderizarResumenVisualBalance();
 };
+
+function exportarProgramaMOD() {
+  const src = getEstadoActivo();
+  const filas = src.resumenFilas || [];
+  if (!filas.length) return;
+  const fechas = src.fechasColumnas?.length ? src.fechasColumnas : MOD8_SEMANAS.map(mod8IsoSemana);
+  const semanas = fechas.map(mod8SemanaDesdeIso);
+  const resumen = semanas.map(sem => [sem, mod8Horas(sem), 0, 0]);
+  const ordenes = [['Línea','Orden','Estilo','Cliente','Ex Date','Cant. orden','Total planificado','Observación',
+    ...semanas.flatMap(sem => ['Unidades WK' + sem, 'HC WK' + sem]), 'HC total']];
+  const operaciones = [['Línea','Orden','Estilo','Semana','Operación','Etapa','SAM','Eficiencia (%)','HC']];
+  for (const g of filas) {
+    const row = [g.linea,g.orden,g.estilo,g.cliente,g.exDate,g.cantOrden,g.totalPlanificado,
+      g.sinRutaEstilo ? 'SIN RUTA' : g.sinSam ? 'SIN SAM' : ''];
+    fechas.forEach((fecha, i) => {
+      const dia = g.dias?.[fecha];
+      row.push(dia?.unidades ?? null, dia?.hcTotalDia ?? null);
+      if (!dia) return;
+      resumen[i][2] += Number(dia.unidades) || 0;
+      resumen[i][3] += Number(dia.hcTotalDia) || 0;
+      for (const op of dia.detalleOperaciones || []) {
+        operaciones.push([g.linea,g.orden,g.estilo,semanas[i],op.operacion,op.etapa,op.sam,op.eficiencia,op.hc]);
+      }
+    });
+    ordenes.push([...row, g.hcTotalGeneral || 0]);
+  }
+  const libro = XLSX.utils.book_new();
+  for (const [nombre, datos] of [['Programa manual', ordenes], ['Resumen semanal',
+    [['Semana','Horas base','Unidades','HC'], ...resumen]], ['Operaciones', operaciones]]) {
+    const hoja = XLSX.utils.aoa_to_sheet(datos);
+    hoja['!autofilter'] = {ref: hoja['!ref']};
+    hoja['!cols'] = datos[0].map(t => ({wch: t === 'Operación' ? 40 : Math.max(16, t.length + 2)}));
+    XLSX.utils.book_append_sheet(libro, hoja, nombre);
+  }
+  XLSX.writeFile(libro, 'Programa_manual_MOD_WK' + semanas[0] + '-WK' + semanas[semanas.length-1] + '.xlsx');
+}
+document.getElementById('btnExcelProgramaMOD').addEventListener('click', exportarProgramaMOD);
 
 function mod8RecalcularConHoras() {
   [estado, estadoProyeccion].forEach(src => {
